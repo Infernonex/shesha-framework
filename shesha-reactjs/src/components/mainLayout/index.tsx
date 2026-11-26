@@ -54,6 +54,19 @@ export interface IMainLayoutProps extends IHtmlHeadProps {
    */
   headerControls?: ReactNodeOrFunc;
   headerFormId?: FormFullName;
+  /** Rendered above the sidebar menu, inside the real `<Sider>` (e.g. a brand/logo lockup). */
+  siderHeaderContent?: ReactNode;
+  /** Rendered below the sidebar menu, inside the real `<Sider>` (e.g. the signed-in user card). */
+  siderFooterContent?: ReactNode;
+  /** Rendered inside the real `<Header>`, alongside the headerFormId content (e.g. search, a venue switcher, notifications). */
+  headerExtraContent?: ReactNode;
+  /**
+   * Overrides the default `<ConfigurableSidebarMenu>` (which reads the `Shesha.MainMenuSettings`
+   * setting + drives navigation through the configurable-action dispatcher) with arbitrary
+   * content - e.g. a plain Next.js nav list. Falls back to the standard configurable menu when
+   * not provided, so existing consumers are unaffected.
+   */
+  sidebarMenuContent?: ReactNode;
 }
 
 const DefaultLayout: FC<PropsWithChildren<IMainLayoutProps>> = (props) => {
@@ -70,13 +83,19 @@ const DefaultLayout: FC<PropsWithChildren<IMainLayoutProps>> = (props) => {
     showHeading = true,
     headerControls,
     headerFormId,
+    siderHeaderContent,
+    siderFooterContent,
+    headerExtraContent,
+    sidebarMenuContent,
   } = props;
   const { theme: themeFromStorage } = useTheme();
   const { styles } = useStyles();
 
   const sideMenuTheme = themeFromStorage.sidebar;
 
-  const [collapsed, setCollapsed] = useLocalStorage(SIDEBAR_COLLAPSE, true);
+  // Default expanded (not collapsed) so the brand lockup/nav labels/user card are visible on
+  // first load, matching the reference design - still remembers the user's own toggle choice.
+  const [collapsed, setCollapsed] = useLocalStorage(SIDEBAR_COLLAPSE, false);
 
   useEffect(() => {
     if (!isNullOrWhiteSpace(title)) document.title = title;
@@ -186,16 +205,20 @@ const DefaultLayout: FC<PropsWithChildren<IMainLayoutProps>> = (props) => {
         trigger={<MenuTrigger collapsed={collapsed} />}
         {...(sideMenuTheme ? { theme: sideMenuTheme } : {})}
       >
-        <ConfigurableSidebarMenu
-          theme={sideMenuTheme}
-          name={SIDEBAR_MENU_NAME}
-          isApplicationSpecific={true}
-        />
+        {isDefined(siderHeaderContent) && <div className="logo">{siderHeaderContent}</div>}
+        {isDefined(sidebarMenuContent) ? sidebarMenuContent : (
+          <ConfigurableSidebarMenu
+            theme={sideMenuTheme}
+            name={SIDEBAR_MENU_NAME}
+            isApplicationSpecific={true}
+          />
+        )}
+        {isDefined(siderFooterContent) && <div className="sider-footer">{siderFooterContent}</div>}
       </Sider>
 
       <Layout className={styles.layout}>
-        <Header className={styles.antLayoutHeader} style={{ background: '#ffffff', height: 'inherit' }}>
-          <LayoutHeader collapsed={collapsed} headerFormId={headerFormId} />
+        <Header className={styles.antLayoutHeader} style={{ height: 'inherit' }}>
+          <LayoutHeader collapsed={collapsed} headerFormId={headerFormId} extraContent={headerExtraContent} />
         </Header>
         <Content className={classNames(styles.content, { collapsed })} style={contentStyle}>
           <NodeOrFuncRenderer>

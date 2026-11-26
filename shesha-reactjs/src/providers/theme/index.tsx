@@ -53,6 +53,7 @@ const ThemeProvider: FC<PropsWithChildren<ThemeProviderProps>> = ({
 
   const themeConfig = useMemo<ThemeConfig>(() => {
     const appTheme = state.theme.application;
+    const textTheme = state.theme.text;
     const themeDefaults: ThemeConfig['token'] = {};
 
     const theme: Partial<ThemeConfig['token']> = appTheme
@@ -65,6 +66,17 @@ const ThemeProvider: FC<PropsWithChildren<ThemeProviderProps>> = ({
       }
       : {};
 
+    // `text.*` / `layoutBackground` were previously stored on the theme setting but never
+    // reached AntD's token set, so a dark (or any non-default) brand could recolour buttons/
+    // links via `application.*` but every label, input value and page/card surface stayed
+    // hardcoded to AntD's light-mode defaults (near-black text, white surfaces) - unreadable
+    // on a dark brand. Map them through so a full dark theme is actually achievable.
+    const textAndSurfaceTheme: Partial<ThemeConfig['token']> = {
+      ...(isNotNullOrWhiteSpace(textTheme?.default) ? { colorText: textTheme.default, colorTextBase: textTheme.default, colorTextHeading: textTheme.default } : {}),
+      ...(isNotNullOrWhiteSpace(textTheme?.secondary) ? { colorTextSecondary: textTheme.secondary, colorTextDescription: textTheme.secondary, colorTextPlaceholder: textTheme.secondary } : {}),
+      ...(isNotNullOrWhiteSpace(state.theme.layoutBackground) ? { colorBgLayout: state.theme.layoutBackground, colorBgContainer: state.theme.layoutBackground, colorBgElevated: state.theme.layoutBackground } : {}),
+    };
+
     const result: ThemeConfig = {
       cssVar: {
         prefix: 'ant',
@@ -72,6 +84,7 @@ const ThemeProvider: FC<PropsWithChildren<ThemeProviderProps>> = ({
       token: {
         ...themeDefaults,
         ...theme,
+        ...textAndSurfaceTheme,
         fontFamily: DEFAULT_FONT_FAMILY,
       },
       components: {
